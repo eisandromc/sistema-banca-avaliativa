@@ -166,7 +166,7 @@ export interface EvaluationForm {
     editPolicy: 'locked' | 'until_closure';
     aggregation: 'mean' | 'sum';
   };
-  group: { id: number; code: string; className: string; title: string; description: string | null; advisor: string | null; students: string[] };
+  group: { id: number; code: string; className: string; title: string; description: string | null; advisor: string | null; advisors?: string[]; students: string[] };
   rubric: RubricDef;
   scores: Array<{ criterionId: number; score: number | null; comment: string }>;
   questions: VoteQuestion[];

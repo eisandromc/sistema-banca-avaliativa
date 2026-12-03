@@ -33,5 +33,5 @@ process.on('SIGTERM', shutdown);
 
 await app.listen({ port: config.port, host: config.host });
 console.log(
-  `Servidor em http://${config.host}:${config.port} — banco: ${db.kind}${config.timerSpeed !== 1 ? ` — ATENÇÃO: cronômetro acelerado ${config.timerSpeed}x` : ''}`,
+  `Servidor em ${config.tls ? 'https' : 'http'}://${config.host}:${config.port} — banco: ${db.kind}${config.timerSpeed !== 1 ? ` — ATENÇÃO: cronômetro acelerado ${config.timerSpeed}x` : ''}`,
 );

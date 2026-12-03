@@ -167,6 +167,10 @@ function VerdictEditor({
 }
 
 /** Conferência da avaliação de um grupo: consolidação verificável, fechamento, PDF, reabertura e exceções. */
+
+function advisorsText(g: { advisor: string | null; advisors?: string[] }): string {
+  return g.advisors?.length ? g.advisors.join('; ') : (g.advisor ?? '');
+}
 export function Review({ groupId, onChanged }: { groupId: number; onChanged?: () => void }) {
   const { data, error, loading, reload } = useLoad(() => api.get(`/api/groups/${groupId}/review`), [groupId]);
   const toast = useToast();
@@ -195,7 +199,7 @@ export function Review({ groupId, onChanged }: { groupId: number; onChanged?: ()
           </h3>
           <p className="muted">
             Turma {c.group.className} · Alunos: {c.group.students.join('; ')}
-            {c.group.advisor ? ` · Orientação: ${c.group.advisor}` : ''}
+            {advisorsText(c.group) ? ` · Orientação: ${advisorsText(c.group)}` : ''}
           </p>
           <p className="muted">
             Apresentação: início {fmtDateTime(c.entry.startedAt, tz)} · término {fmtDateTime(c.entry.endedAt, tz)}

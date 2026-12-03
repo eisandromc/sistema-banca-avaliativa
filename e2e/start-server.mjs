@@ -19,6 +19,9 @@ const child = spawn(process.execPath, [tsx, 'src/index.ts'], {
     PGLITE_DIR: dataDir,
     COOKIE_SECRET: process.env.COOKIE_SECRET || 'e2e-cookie-secret-0123456789-abcdefghij',
     HOST: '127.0.0.1',
+    // Os testes usam HTTP, mesmo que o .env local ative HTTPS.
+    HTTPS_CERT: '',
+    HTTPS_KEY: '',
   },
 });
 const stop = () => child.kill();

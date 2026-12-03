@@ -2,7 +2,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import websocket from '@fastify/websocket';
 import fastifyStatic from '@fastify/static';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { AppConfig } from './config.ts';
 import { createDatabase, type Database } from './db/database.ts';
@@ -40,7 +40,8 @@ export async function buildApp(config: AppConfig, opts: { db?: Database; logger?
   await timer.init();
   if (opts.ticker !== false) timer.startTicker();
 
-  const app: FastifyInstance = Fastify({
+  const app = Fastify({
+    ...(config.tls ? { https: { cert: config.tls.cert, key: config.tls.key } } : {}),
     logger: opts.logger ?? true,
     trustProxy: false,
     bodyLimit: 1024 * 1024,
@@ -77,6 +78,17 @@ export async function buildApp(config: AppConfig, opts: { db?: Database; logger?
     { prefix: '/api' },
   );
   await app.register(realtimeRoutes);
+
+  // Certificado público da autoridade local: instalado nos celulares/computadores para o navegador confiar no HTTPS.
+  if (config.caCertPath) {
+    const caCert = readFileSync(config.caCertPath);
+    app.get('/certificado.crt', async (_req, reply) =>
+      reply
+        .header('Content-Type', 'application/x-x509-ca-cert')
+        .header('Content-Disposition', 'attachment; filename="sistema-bancas-ca.crt"')
+        .send(caCert),
+    );
+  }
 
   if (config.webDist && existsSync(resolve(config.webDist, 'index.html'))) {
     // wildcard (padrão): arquivos servidos dinamicamente — um novo build não exige reiniciar.

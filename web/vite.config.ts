@@ -11,11 +11,11 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    host: '127.0.0.1',
+    host: '0.0.0.0',
     fs: { allow: ['..'] },
     proxy: {
-      '/api': { target: backend, changeOrigin: false },
-      '/ws': { target: backend.replace(/^http/, 'ws'), ws: true },
+      '/api': { target: backend, changeOrigin: false, secure: false },
+      '/ws': { target: backend.replace(/^http/, 'ws'), ws: true, secure: false },
     },
   },
   build: { outDir: 'dist', sourcemap: false },

@@ -148,7 +148,13 @@ fi
 PORT_NUM="${PORT:-$(env_value PORT)}"
 PORT_NUM="${PORT_NUM:-3000}"
 HOST_NAME="$(env_value HOST)"
-HOST_NAME="${HOST_NAME:-127.0.0.1}"
+HOST_NAME="${HOST_NAME:-0.0.0.0}"
+# Endereço para abrir no navegador local (0.0.0.0 escuta em todas as interfaces).
+OPEN_HOST="$HOST_NAME"
+[ "$OPEN_HOST" = "0.0.0.0" ] && OPEN_HOST="localhost"
+SCHEME=http
+[ -n "$(env_value HTTPS_CERT)" ] && SCHEME=https
+LAN_IP="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || true)"
 # Com PGlite (DATABASE_URL vazio) o banco é uma pasta que só um processo pode abrir por vez.
 USES_PGLITE=1
 [ -n "$(printenv DATABASE_URL)$(env_value DATABASE_URL)" ] && USES_PGLITE=0
@@ -181,7 +187,7 @@ if [ -n "$APP_PIDS" ]; then
       PORT_NUM="$(free_port_from $((PORT_NUM + 1)))"
       ;;
     3)
-      open "http://$HOST_NAME:${APP_PORTS%% *}" 2>/dev/null || true
+      open "$SCHEME://$OPEN_HOST:${APP_PORTS%% *}" 2>/dev/null || true
       exit 0
       ;;
     *) echo "Cancelado."; exit 0 ;;
@@ -210,7 +216,7 @@ fi
 
 # A porta escolhida vale para esta execução (o .env não é alterado).
 export PORT="$PORT_NUM"
-export BACKEND_URL="http://127.0.0.1:$PORT_NUM"
+export BACKEND_URL="$SCHEME://127.0.0.1:$PORT_NUM"
 
 # 4. Dependências (instala se faltarem ou se o package-lock.json mudou)
 if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
@@ -229,5 +235,6 @@ if [ "$MODE" = "build" ] || [ ! -f web/dist/index.html ]; then
   npm run build -w web
 fi
 
-echo "> Iniciando o servidor em http://$HOST_NAME:$PORT_NUM"
+echo "> Iniciando o servidor em $SCHEME://$OPEN_HOST:$PORT_NUM"
+[ "$HOST_NAME" = "0.0.0.0" ] && [ -n "$LAN_IP" ] && echo "> Na rede local: $SCHEME://$LAN_IP:$PORT_NUM"
 exec npm run start

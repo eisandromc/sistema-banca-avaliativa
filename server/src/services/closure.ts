@@ -88,8 +88,15 @@ export interface Consolidation {
   location: string;
   /** Horário (real se iniciou; senão o previsto), "HH:MM–HH:MM". */
   timeRange: string;
+  /** Tempo de apresentação em segundos: cronometrado (sem pausas) se houve apresentação; senão o previsto. Ausente em fechamentos antigos. */
+  presentationSeconds?: number | null;
   verdict: { verdict: string | null; strengths: string | null; improvements: string | null; guidance: string | null };
-  group: { id: number; code: string; className: string; title: string; description: string | null; advisor: string | null; students: string[] };
+  group: { id: number; code: string; className: string; title: string; description: string | null;
+    advisor: string | null;
+    /** Orientadores, na ordem cadastrada (fechamentos antigos não têm este campo: usar `advisor`). */
+    advisors?: string[];
+    students: string[];
+  };
   entry: { id: number; startedAt: string | null; endedAt: string | null };
   evaluators: ConsolidatedEvaluator[];
   exceptions: Array<{ id: number; kind: string; evaluatorName: string; criterionTitle: string | null; reason: string; createdBy: string; createdAt: string }>;
@@ -112,6 +119,13 @@ export interface Consolidation {
 }
 
 const iso = (d: unknown) => (d ? new Date(d as string).toISOString() : null);
+
+/** Lista de orientadores do grupo: a coluna `advisors` ou, se vazia, o campo antigo `advisor`. */
+function groupAdvisors(g: { advisors?: unknown; advisor?: string | null }): string[] {
+  const list = Array.isArray(g.advisors) ? g.advisors.map((a) => String(a).trim()).filter(Boolean) : [];
+  if (list.length) return list;
+  return g.advisor && g.advisor.trim() ? [g.advisor.trim()] : [];
+}
 
 export async function buildConsolidation(q: Queryable, groupId: number): Promise<Consolidation> {
   const g = await q.one<any>(
@@ -314,7 +328,7 @@ export async function buildConsolidation(q: Queryable, groupId: number): Promise
       verdictOptions,
     },
     day: { id: g.day_id, label: g.day_label ?? '', date: g.day_date ?? '', room: g.room ?? null },
-    group: { id: g.id, code: g.code, className: g.class_name, title: g.title, description: g.description, advisor: g.advisor, students },
+    group: { id: g.id, code: g.code, className: g.class_name, title: g.title, description: g.description, advisor: g.advisor, advisors: groupAdvisors(g), students },
     entry: { id: g.entry_id, startedAt: iso(g.started_at), endedAt: iso(g.ended_at) },
     evaluators,
     exceptions: exceptionsRaw.map((x) => ({
@@ -341,6 +355,7 @@ export async function buildConsolidation(q: Queryable, groupId: number): Promise
     formula: aggregation === 'sum' ? FORMULA_TEXT_SUM : FORMULA_TEXT,
     location: formatLocation(g.location_format, g.room, g.school_location),
     timeRange: await timeRangeFor(q, g),
+    presentationSeconds: await presentationSecondsFor(q, g),
     verdict,
     blockers,
   };
@@ -424,6 +439,26 @@ async function timeRangeFor(q: Queryable, g: any): Promise<string> {
     items: rows.map((x) => ({ id: x.id, durationSeconds: x.dur })),
   }).items.find((i) => i.id === g.entry_id);
   return r ? `${formatHHMM(r.startSec)}–${formatHHMM(r.endSec)} (previsto)` : '';
+}
+
+/** Tempo de apresentação: o cronometrado (pausas não contam) se a apresentação terminou; senão a duração prevista no perfil de tempo. */
+async function presentationSecondsFor(q: Queryable, g: any): Promise<number | null> {
+  if (!g.entry_id) return null;
+  if (g.started_at) {
+    const t = await q.one<{ ms: number }>(
+      "select accumulated_ms as ms from timer_sessions where entry_id = $1 and not superseded and status in ('ended', 'stopped')",
+      [g.entry_id],
+    );
+    if (t) return Math.round(Number(t.ms) / 1000);
+    if (g.ended_at) return Math.max(0, Math.round((new Date(g.ended_at).getTime() - new Date(g.started_at).getTime()) / 1000));
+    return null;
+  }
+  const r = await q.one<{ dur: number | null }>(
+    `select (select sum(duration_seconds)::int from time_stages s where s.profile_id = coalesce(e.time_profile_id, d.default_profile_id)) as dur
+       from schedule_entries e join event_days d on d.id = e.day_id where e.id = $1`,
+    [g.entry_id],
+  );
+  return r?.dur ?? null;
 }
 
 /** Registra/atualiza o parecer da banca (antes do fechamento). */

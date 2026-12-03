@@ -63,7 +63,7 @@ export async function setupEnv(opts: { db?: Database; seed?: boolean; startAt?: 
   const db = opts.db ?? (await createPgliteDatabase(null));
   let now = opts.startAt ?? Date.parse(`${DEMO_DATE}T10:30:00Z`);
   const clock = { now: () => now, advance: (ms: number) => void (now += ms) };
-  const config = loadConfig({ cookieSecret: 'x'.repeat(32), dadosDemo: false, timerSpeed: 1, webDist: null, cookieSecure: false, countdownSeconds: opts.countdownSeconds ?? 0 });
+  const config = loadConfig({ cookieSecret: 'x'.repeat(32), dadosDemo: false, timerSpeed: 1, webDist: null, cookieSecure: false, tls: null, caCertPath: null, countdownSeconds: opts.countdownSeconds ?? 0 });
   const app = await buildApp(config, { db, logger: false, ticker: false, now: clock.now });
   const demo = await seedDemo(db, { date: DEMO_DATE });
   if (demo.skipped) throw new Error('banco de teste já tinha dados');
@@ -148,10 +148,13 @@ async function installExampleRubrics(q: Queryable, eventId: number, dayId: numbe
 export function pdfText(buf: Buffer): string {
   const src = buf.toString('latin1');
   const out: string[] = [];
-  const streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+  // Lê cada stream pelo /Length do dicionário: buscar "endstream" falha quando os bytes comprimidos contêm essa sequência.
+  const streamRe = /\/Length (\d+)\b[^>]*>>\s*stream\r?\n/g;
   let m: RegExpExecArray | null;
   while ((m = streamRe.exec(src))) {
-    let content = m[1]!;
+    const start = m.index + m[0].length;
+    let content = src.slice(start, start + Number(m[1]));
+    streamRe.lastIndex = start + Number(m[1]);
     const bytes = Buffer.from(content, 'latin1');
     try {
       content = inflateSync(bytes).toString('latin1');

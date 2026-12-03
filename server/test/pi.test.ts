@@ -175,10 +175,11 @@ describe('banca do Projeto Integrador', () => {
       'Aprofundar a fundamentação teórica.',
       'Assinaturas dos avaliadores',
       'Sala 201, Escola Fictícia de Demonstração',
-      'PI-01',
+      'Data e horário:',
     ]) {
       expect(text, expected).toContain(expected);
     }
+    expect(text).not.toContain('PI-01'); // o código do grupo não é impresso
     // Critérios transcritos do instrumento
     expect(text).toContain('As funcionalidades atendem ao problema, ao público definido e aos requisitos apresentados pelo grupo.');
     expect(text).toContain('Os integrantes demonstram participação equilibrada, colaboração, postura ética e profissional.');

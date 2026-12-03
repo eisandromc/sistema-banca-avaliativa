@@ -388,7 +388,7 @@ describe('avaliação, votação e fechamento', () => {
     expect(r.headers['content-type']).toBe('application/pdf');
     expect(r.raw.subarray(0, 5).toString()).toBe('%PDF-');
     const text = pdfText(r.raw);
-    expect(text).toContain('Grupo 01');
+    expect(text).not.toContain('Grupo 01'); // o código do grupo não é impresso; o projeto é identificado pelo título
     expect(text).toContain('Horta Inteligente com Sensores');
     expect(text).toContain('68,33 / 100');
     expect(text).toContain('85,00');
@@ -467,7 +467,7 @@ describe('troca de grupo e exceções', () => {
     expect(text).toContain('Docente ausente por motivo de saúde');
     const batch = await ana.get(`/api/days/${dayId}/report.pdf`);
     expect(batch.status).toBe(200);
-    expect(pdfText(batch.raw)).toContain('Grupo 02');
+    expect(pdfText(batch.raw)).toContain('Aplicativo de Coleta Seletiva');
   });
 
   it('rubrica usada não pode ser alterada retroativamente (exige nova versão)', async () => {

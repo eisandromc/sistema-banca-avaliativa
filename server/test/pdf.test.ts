@@ -96,3 +96,35 @@ describe('PDF — paginação legível', () => {
     expect(text).toContain('75,00 / 100');
   });
 });
+
+describe('PDF — identificação do grupo', () => {
+  it('lista os alunos e os orientadores na capa', async () => {
+    const s = bigSnapshot();
+    s.group.students = ['Aluna Fictícia Um', 'Aluno Fictício Dois'];
+    s.group.advisors = ['Orientadora Um', 'Orientador Dois', 'Orientadora Três'];
+    const text = pdfText(await renderReportPdf([s], { compress: false })).replace(/\s+/g, ' ');
+    for (const name of s.group.students) expect(text).toContain(name);
+    expect(text).toContain('Alunos:');
+    expect(text).toContain('Orientadores:');
+    expect(text).toContain('Orientadora Um, Orientador Dois e Orientadora Três');
+  });
+
+  it('une data, horário e tempo de apresentação e não mostra o código do grupo', async () => {
+    const s = bigSnapshot();
+    s.presentationSeconds = 18 * 60 + 30;
+    const text = pdfText(await renderReportPdf([s], { compress: false })).replace(/\s+/g, ' ');
+    expect(text).toContain('Data e horário:');
+    expect(text).toContain('20/10/2026, das 08:00 às 08:20 · 18 min 30 s de apresentação');
+    expect(text).not.toContain('Grupo:');
+    expect(text).not.toContain('G99');
+  });
+
+  it('usa o campo antigo de orientador em fechamentos anteriores à lista', async () => {
+    const s = bigSnapshot();
+    delete s.group.advisors;
+    s.group.advisor = 'Orientador Antigo';
+    const text = pdfText(await renderReportPdf([s], { compress: false })).replace(/\s+/g, ' ');
+    expect(text).toContain('Orientador(a):');
+    expect(text).toContain('Orientador Antigo');
+  });
+});

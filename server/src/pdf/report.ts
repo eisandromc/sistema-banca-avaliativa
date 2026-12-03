@@ -234,15 +234,14 @@ function row(
   doc.y = y + h;
 }
 
-/** Faixa "Grupo / Turma / Projeto" das páginas internas. */
+/** Faixa "Turma / Projeto" das páginas internas. */
 function groupStrip(doc: Doc, c: Ctx) {
   const { group } = c.s;
   row(
     doc,
     c,
-    [184, 118, 210],
+    [140, W - 140],
     [
-      { label: 'Grupo:', inline: true, text: group.code, size: 9 },
       { label: 'Turma:', inline: true, text: group.className || '—', size: 9 },
       { label: 'Projeto:', inline: true, text: group.title, size: 9 },
     ],
@@ -273,6 +272,47 @@ function newPage(doc: Doc, c: Ctx) {
   doc.y = TOP;
 }
 
+/** Orientadores do snapshot; fechamentos anteriores à lista `advisors` só têm o campo `advisor`. */
+function advisorsOf(s: ClosureSnapshot): string[] {
+  if (s.group.advisors?.length) return s.group.advisors;
+  return s.group.advisor && s.group.advisor.trim() ? [s.group.advisor.trim()] : [];
+}
+
+/** "A", "A e B", "A, B e C". */
+function joinNames(names: string[]): string {
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}` : (names[0] ?? '');
+}
+
+/** Duração legível: "20 min", "18 min 30 s", "45 s". */
+function fmtDuration(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const r = Math.round(sec % 60);
+  if (!m) return `${r} s`;
+  return r ? `${m} min ${r} s` : `${m} min`;
+}
+
+/** Segundos de apresentação; fechamentos antigos não guardam o campo, então usa o início/fim registrados. */
+function presentationSeconds(s: ClosureSnapshot): number | null {
+  if (typeof s.presentationSeconds === 'number') return s.presentationSeconds;
+  if (s.entry.startedAt && s.entry.endedAt) return Math.max(0, Math.round((Date.parse(s.entry.endedAt) - Date.parse(s.entry.startedAt)) / 1000));
+  return null;
+}
+
+/** Data, horário e tempo de apresentação numa só célula: "20/10/2026, das 08:00 às 08:20 · 20 min de apresentação". */
+function whenText(s: ClosureSnapshot): string {
+  const planned = / \(previsto\)$/.test(s.timeRange || '');
+  const range = (s.timeRange || '').replace(/ \(previsto\)$/, '');
+  const [from, to] = range.split('–');
+  const parts: string[] = [];
+  const date = s.day.date ? fmtDate(s.day.date) : '';
+  const hours = from && to ? `das ${from} às ${to}` : from ? `às ${from}` : '';
+  const first = [date, hours].filter(Boolean).join(', ');
+  if (first) parts.push(planned ? `${first} (previsto)` : first);
+  const sec = presentationSeconds(s);
+  if (sec !== null && sec > 0) parts.push(`${fmtDuration(sec)} de apresentação${planned ? ' prevista' : ''}`);
+  return parts.join(' · ') || '—';
+}
+
 function cover(doc: Doc, c: Ctx) {
   const s = c.s;
   doc.addPage();
@@ -285,9 +325,14 @@ function cover(doc: Doc, c: Ctx) {
 
   const half = [254, W - 254];
   const info = (a: Cell, b: Cell) => row(doc, c, half, [a, b], { padY: 4.35, valign: 'top' });
-  info({ label: 'Grupo:', text: s.group.code }, { label: 'Turma:', text: s.group.className || '—' });
-  info({ label: 'Título do projeto:', text: s.group.title }, { label: 'Data:', inline: true, text: fmtDate(s.day.date) });
-  info({ label: 'Horário:', text: s.timeRange || '—' }, { label: 'Local:', text: s.location || '—' });
+  info({ label: 'Título do projeto:', text: s.group.title }, { label: 'Turma:', text: s.group.className || '—' });
+  info({ label: 'Data e horário:', text: whenText(s) }, { label: 'Local:', text: s.location || '—' });
+  const students = s.group.students ?? [];
+  const advisors = advisorsOf(s);
+  info(
+    { label: students.length > 1 ? 'Alunos:' : 'Aluno(a):', text: students.length ? students.join('\n') : '—' },
+    { label: advisors.length > 1 ? 'Orientadores:' : 'Orientador(a):', text: joinNames(advisors) || '—' },
+  );
 
   if (s.event.reportPurpose) {
     doc.y += 26;
